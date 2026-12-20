@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Street</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#111;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  canvas{display:block;width:100%;height:100%}
+  #zone{position:fixed;left:0;top:0;bottom:0;width:62%;touch-action:none}
+  .stick{position:fixed;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.35);background:rgba(20,20,28,.4);
+    opacity:.45;pointer-events:none;transition:opacity .15s}
+  .stick.on{opacity:1}
+  .knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;
+    border-radius:50%;background:rgba(255,160,70,.75);border:2px solid #fff}
+  .pad{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:10px}
+  #r{right:18px}
+  .btn{width:78px;height:78px;border-radius:50%;border:2px solid rgba(255,255,255,.35);
+    background:rgba(20,20,28,.55);color:#fff;font:700 30px system-ui,sans-serif;
+    display:flex;align-items:center;justify-content:center;touch-action:none}
+  .btn.on{background:rgba(255,160,70,.75);border-color:#fff}
+  #ba{position:fixed;right:18px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 90px)}
+  .sq{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));width:56px;height:56px;
+    border-radius:12px;border:2px solid rgba(255,255,255,.45);
+    background:rgba(20,20,28,.6);color:#fff;font:700 26px system-ui,sans-serif;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+  #ab{left:calc(50% - 100px)}
+  #ak{left:calc(50% - 28px)}
+  #ag{left:calc(50% + 44px)}
+  .sq.on{background:rgba(255,160,70,.8);border-color:#fff}
+  .cd{position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.65);
+    transform-origin:bottom;transform:scaleY(0);pointer-events:none}
+  #hud{position:fixed;left:16px;top:max(14px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;pointer-events:none}
+  .bar{width:170px;height:10px;border-radius:6px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.3);overflow:hidden}
+  .bar>i{display:block;height:100%;background:#4df28a;transition:width .08s}
+  #bar2{display:none}
+  #bar2>i{background:#5aa8ff}
+  #roomcode{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    font:700 13px system-ui,sans-serif;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;white-space:nowrap}
+  /* лобби */
+  #lobby{position:fixed;inset:0;z-index:50;background:rgba(10,10,20,.92);display:flex;
+    align-items:center;justify-content:center;touch-action:auto}
+  #lobby .box{display:flex;flex-direction:column;gap:10px;align-items:stretch;width:min(320px,86vw);
+    font:600 15px system-ui,sans-serif;color:#fff;text-align:center}
+  #lobby h1{margin:0 0 4px;font:800 30px system-ui,sans-serif;letter-spacing:3px;color:#ffb347}
+  #lobby button{padding:13px;border-radius:12px;border:2px solid rgba(255,255,255,.4);
+    background:rgba(255,160,70,.85);color:#111;font:800 16px system-ui,sans-serif}
+  #lobby button.alt{background:rgba(255,255,255,.12);color:#fff}
+  #lobby .row{display:flex;gap:8px}
+  #lobby input{flex:1;min-width:0;padding:12px;border-radius:12px;border:2px solid rgba(255,255,255,.4);
+    background:rgba(255,255,255,.1);color:#fff;font:700 18px system-ui,sans-serif;text-align:center;
+    -webkit-user-select:text;user-select:text}
+  #lmsg{min-height:22px;font-size:14px;color:#cfd3ff}
+  #lmsg b{font-size:26px;letter-spacing:4px;color:#ffe15a}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="bar"><i id="hpBar" style="width:100%"></i></div>
+  <div class="bar" id="bar2"><i id="hpBar2" style="width:100%"></i></div>
+</div>
+<div id="roomcode"></div>
+<div id="zone"></div>
+<div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+<div class="sq" id="ab">💥<div class="cd" id="cd"></div></div>
+<div class="sq" id="ak">🦵<div class="cd" id="cdk"></div></div>
+<div class="sq" id="ag">🤼<div class="cd" id="cdg"></div></div>
+<div class="btn" id="ba">👊</div>
+<div class="pad" id="r">
+  <div class="btn" id="bj">⤒</div>
+</div>
+
+<div id="lobby"><div class="box">
+  <h1>STREET</h1>
+  <div id="lmsg"></div>
+  <button id="bSolo">Играть одному</button>
+  <button id="bHost" class="alt">Создать комнату</button>
+  <div class="row"><input id="code" inputmode="numeric" maxlength="4" placeholder="Код комнаты"><button id="bJoin">Войти</button></div>
+  <button id="bStart" style="display:none">Начать (напарник зайдёт позже)</button>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const c = $('c');
+  const ctx = c.getContext('2d', {alpha:false});
+  const hpBar = $('hpBar'), hpBar2 = $('hpBar2'), bar2 = $('bar2');
+  let dpr, S, W, H, VW, sky, city, asphalt;
+  const GROUND = 300;
+  const CITY_W = 900, ASPH_W = 512;
+
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  function mk(w, h, fn) {
+    const o = document.createElement('canvas');
+    o.width = Math.ceil(w * dpr * S); o.height = Math.ceil(h * dpr * S);
+    const x = o.getContext('2d');
+    x.scale(dpr * S, dpr * S);
+    fn(x);
+    return o;
+  }
+
+  function build() {
+    sky = mk(10, 360, x => {
+      const g = x.createLinearGradient(0, 0, 0, 262);
+      g.addColorStop(0, '#171340'); g.addColorStop(.55, '#5a2f6e'); g.addColorStop(1, '#ff8a5c');
+      x.fillStyle = g; x.fillRect(0, 0, 10, 360);
+    });
+    seed = 7;
+    city = mk(CITY_W, 262, x => {
+      let px = 0;
+      while (px < CITY_W) {
+        let w = 50 + rnd() * 60; if (px + w > CITY_W - 30) w = CITY_W - px;
+        const h = 70 + rnd() * 130, y = 262 - h;
+        x.fillStyle = rnd() > .5 ? '#1c1a38' : '#241f45';
+        x.fillRect(px, y, w, h);
+        for (let wy = y + 8; wy < 252; wy += 14)
+          for (let wx = px + 7; wx < px + w - 8; wx += 12) {
+            if (rnd() > .55) { x.fillStyle = rnd() > .3 ? '#ffd27a' : '#ff9b6a'; x.fillRect(wx, wy, 5, 7); }
+          }
+        px += w;
+      }
+    });
+    seed = 3;
+    asphalt = mk(ASPH_W, 100, x => {
+      x.fillStyle = '#2a2c31'; x.fillRect(0, 0, ASPH_W, 100);
+      for (let i = 0; i < 700; i++) {
+        const v = 30 + rnd() * 45 | 0;
+        x.fillStyle = `rgb(${v},${v},${v + 4})`;
+        x.fillRect(rnd() * ASPH_W, rnd() * 100, 1 + rnd() * 2, 1 + rnd() * 2);
+      }
+      x.strokeStyle = 'rgba(10,10,12,.55)'; x.lineWidth = 1;
+      for (let i = 0; i < 4; i++) {
+        let cx = 40 + rnd() * (ASPH_W - 120), cy = rnd() * 100;
+        x.beginPath(); x.moveTo(cx, cy);
+        for (let k = 0; k < 5; k++) { cx += 6 + rnd() * 14; cy += (rnd() - .5) * 14; x.lineTo(cx, cy); }
+        x.stroke();
+      }
+    });
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    c.width = W * dpr; c.height = H * dpr;
+    S = H / 360; VW = W / S;
+    build();
+    if (sid === null) placeDefault();
+  }
+
+  // ---------- управление ----------
+  const keys = {l:false, r:false, j:false, a:false};
+  const bj = $('bj'), ba = $('ba'), ab = $('ab'), ak = $('ak'), ag = $('ag');
+  const cdEl = $('cd'), cdkEl = $('cdk'), cdgEl = $('cdg');
+  const isJump = e => e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W';
+  const isAtk = e => e.key === 'f' || e.key === 'F' || e.key === 'j' || e.key === 'J';
+  const typing = e => e.target && e.target.tagName === 'INPUT';
+
+  addEventListener('keydown', e => {
+    if (typing(e)) return;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.l = true;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.r = true;
+    if (isJump(e)) keys.j = true;
+    if (isAtk(e)) keys.a = true;
+    if ((e.key === 'e' || e.key === 'E' || e.key === 'q' || e.key === 'Q') && !e.repeat) cast();
+    if ((e.key === 'r' || e.key === 'R' || e.key === 'k' || e.key === 'K' || e.key === 'Shift') && !e.repeat) castDropkick();
+    if ((e.key === 'g' || e.key === 'G' || e.key === 't' || e.key === 'T') && !e.repeat) castGrab();
+    if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();
+  });
+  addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.l = false;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.r = false;
+    if (isJump(e)) keys.j = false;
+    if (isAtk(e)) keys.a = false;
+  });
+
+  function hold(el, k) {
+    const on = e => { e.preventDefault(); keys[k] = true; el.classList.add('on'); };
+    const off = e => { e.preventDefault(); keys[k] = false; el.classList.remove('on'); };
+    el.addEventListener('pointerdown', on);
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => el.addEventListener(t, off));
+    el.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  hold(bj, 'j'); hold(ba, 'a');
+
+  function tap(el, fn) {
+    el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('on'); fn(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t =>
+      el.addEventListener(t, e => { e.preventDefault(); el.classList.remove('on'); }));
+    el.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  tap(ab, () => cast());
+  tap(ak, () => castDropkick());
+  tap(ag, () => castGrab());
+
+  const zone = $('zone'), stick = $('stick'), knob = $('knob');
+  const R = 55;
+  let sid = null, ox = 0, oy = 0;
+  const joy = {x: 0, y: 0};
+
+  function place(x, y) { stick.style.left = x + 'px'; stick.style.top = y + 'px'; }
+  function placeDefault() { place(83, innerHeight - 83); }
+
+  function moveStick(e) {
+    let dx = e.clientX - ox, dy = e.clientY - oy;
+    const d = Math.hypot(dx, dy);
+    if (d > R) { dx *= R / d; dy *= R / d; }
+    knob.style.transform = `translate(${dx}px,${dy}px)`;
+    joy.x = dx / R; joy.y = dy / R;
+  }
+  function endStick() {
+    sid = null; joy.x = joy.y = 0;
+    knob.style.transform = '';
+    stick.classList.remove('on');
+    placeDefault();
+  }
+
+  zone.addEventListener('pointerdown', e => {
+    if (sid !== null) return;
+    e.preventDefault();
+    sid = e.pointerId;
+    zone.setPointerCapture(sid);
+    ox = e.clientX; oy = e.clientY;
+    place(ox, oy);
+    stick.classList.add('on');
+    moveStick(e);
+  });
+  zone.addEventListener('pointermove', e => { if (e.pointerId === sid) { e.preventDefault(); moveStick(e); } });
+  ['pointerup', 'pointercancel'].forEach(t =>
+    zone.addEventListener(t, e => { if (e.pointerId === sid) endStick(); }));
+  zone.addEventListener('contextmenu', e => e.preventDefault());
+
+  addEventListener('blur', () => { keys.l = keys.r = keys.j = keys.a = false; if (sid !== null) endStick(); });
+  addEventListener('resize', resize);
+  resize();
+
+  const clamp01 = q => Math.max(0, Math.min(1, q));
+  const ease = q => 1 - (1 - q) * (1 - q);
+  const r1 = v => Math.round(v * 10) / 10;
+  const r2 = v => Math.round(v * 100) / 100;
+
+  // ---------- состояние ----------
+  const STUN = .5;
+  const P = {x: 0, vx: 0, kv: 0, dir: 1, phase: 0, y: 0, vy: 0, hp: 100, max: 100, flash: 0, dead: 0, stun: 0, pose: null};
+  const MAX = 230, ACC = 1400, FRIC = 1600;
+  const JUMP_V = 520, GRAV = 1800;
+  const BODY_W = .84;
+
+  // второй игрок (по сети)
+  const RM = {on: false, x: 0, y: 0, tx: 0, ty: 0, dir: 1, hp: 100, max: 100, dead: 0, inv: false, fl: false, po: null};
+
+  const VISION_R = 175;
+  const E = {
+    x: 240, dir: -1, hp: 100, max: 100, alive: true, deadT: 0,
+    kv: 0, flash: 0, timer: 1, phase: 0,
+    down: 0, dn: 0, fdir: 1, landed: false, tilt: 0,
+    atkT: 0, atkDur: .48, atkHit: false, atkCool: 0,
+    laserState: 'idle',
+    laserT: 0, laserCd: 2.2, laserDir: -1, lh: [false, false], laserLen: 0,
+    grab: false, gy: 60, gang: 0, stun: 0, rg: false, grabT: 0, tx: 240
+  };
+
+  const A = {on: false, t: 0, T: .85, H: 260, cd: 0, CD: 3.5, homing: false, tx: 0};
+  const DMG = 20, HIT_R = 85, RANGE = 800;
+  let wind = 0;
+  const WIND_T = .22;
+
+  const K = {on: false, t: 0, dur: .56, dir: 1, cd: 0, CD: 2.2, hit: false};
+
+  const G = {on: false, t: 0, dir: 1, cd: 0, CD: 6, hit: false, grabbed: false};
+  const G_DMG = 40;
+  const G_LIFT0 = .22, G_LIFT1 = .7, G_SLAM0 = .84, G_SLAM1 = .96, G_END = 1.45;
+
+  const AT = {on: false, t: 0, n: 0, dur: .26, dir: 1, hit: false, reset: 0, cool: 0};
+  const DUR = [.26, .26, .45];
+  const ATK_DMG = [12, 12, 22];
+
+  let shake = 0, sqz = 0, flashA = 0, zoomK = 0;
+  const decals = [], parts = [], texts = [], debris = [], rings = [], sparks = [];
+
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); };
+  const sx = x => VW / 2 + x - P.x;
+
+  function syncHud() {
+    hpBar.style.width = Math.max(0, P.hp / P.max * 100) + '%';
+  }
+
+  // ======================= СЕТЬ =======================
+  const net = {mode: 'solo', peer: null, conn: null, code: '', acc: 0, ownHitT: 0, lastSnapHp: null};
+  let lobbyOpen = true;
+  const lobby = $('lobby'), lmsg = $('lmsg'), roomEl = $('roomcode');
+  const setMsg = h => { lmsg.innerHTML = h; };
+  const closeLobby = () => { lobbyOpen = false; lobby.style.display = 'none'; };
+
+  function send(m) {
+    if (net.conn && net.conn.open) { try { net.conn.send(m); } catch (e) {} }
+  }
+  // запрос урона по роботу (у гостя: отправляем хосту)
+  function gHit(m) {
+    if (net.mode === 'guest') { net.ownHitT = performance.now(); m.t = 'hit'; send(m); }
+  }
+
+  function bindConn(conn, asGuest) {
+    conn.on('open', () => {
+      net.conn = conn;
+      if (asGuest) {
+        net.mode = 'guest';
+        P.x = -70;
+        closeLobby();
+        roomEl.textContent = 'Ты играешь у друга';
+      } else {
+        closeLobby();
+        roomEl.textContent = 'Игрок 2 подключился · комната ' + net.code;
+      }
+    });
+    conn.on('data', onData);
+    conn.on('close', () => {
+      RM.on = false; bar2.style.display = 'none'; net.conn = null;
+      if (net.mode === 'guest') {
+        net.mode = 'solo';
+        lobbyOpen = true; lobby.style.display = 'flex';
+        $('bStart').style.display = 'none';
+        setMsg('Связь потеряна. Можно играть одному.');
+      } else roomEl.textContent = 'Напарник вышел · комната ' + net.code;
+    });
+    conn.on('error', () => {});
+  }
+
+  function startHost() {
+    if (typeof Peer === 'undefined') { setMsg('Не загрузился PeerJS. Нужен интернет.'); return; }
+    setMsg('Создаю комнату…');
+    const code = String(1000 + Math.floor(Math.random() * 9000));
+    const peer = new Peer('strt-' + code);
+    net.peer = peer;
+    peer.on('open', () => {
+      net.code = code; net.mode = 'host';
+      setMsg('Код комнаты: <b>' + code + '</b><br>Жду второго игрока…');
+      roomEl.textContent = 'Комната ' + code;
+      $('bStart').style.display = '';
+    });
+    peer.on('connection', conn => {
+      if (net.conn && net.conn.open) { conn.close(); return; }
+      bindConn(conn, false);
+    });
+    peer.on('error', e => {
+      if (e.type === 'unavailable-id') { try { peer.destroy(); } catch (x) {} startHost(); }
+      else setMsg('Ошибка сети: ' + e.type);
+    });
+  }
+
+  function joinGame(code) {
+    if (typeof Peer === 'undefined') { setMsg('Не загрузился PeerJS. Нужен интернет.'); return; }
+    if (!/^\d{4}$/.test(code)) { setMsg('Введи 4 цифры кода'); return; }
+    setMsg('Подключаюсь…');
+    const peer = new Peer();
+    net.peer = peer;
+    let done = false;
+    peer.on('open', () => {
+      const conn = peer.connect('strt-' + code, {serialization: 'json'});
+      bindConn(conn, true);
+      setTimeout(() => { if (!net.conn) setMsg('Не удалось подключиться. Проверь код.'); }, 9000);
+    });
+    peer.on('error', e => {
+      setMsg(e.type === 'peer-unavailable' ? 'Комната не найдена' : 'Ошибка сети: ' + e.type);
+    });
+  }
+
+  $('bSolo').onclick = () => { closeLobby(); };
+  $('bStart').onclick = () => { closeLobby(); };
+  $('bHost').onclick = startHost;
+  $('bJoin').onclick = () => joinGame($('code').value.trim());
+
+  const packPose = p => [r2(p.a1), r2(p.a2), r2(p.l1), r2(p.l2), r2(p.lean), r1(p.bob), r2(p.sy), r2(p.sxk), r2(p.rot), p.fall ? 1 : 0];
+  const unpackPose = a => ({a1: a[0], a2: a[1], l1: a[2], l2: a[3], lean: a[4], bob: a[5], sy: a[6], sxk: a[7], rot: a[8], fall: !!a[9]});
+
+  function sendState() {
+    if (!P.pose) return;
+    send({t: 'p', x: r1(P.x), y: r1(P.y), d: P.dir, hp: P.hp, mx: P.max,
+          dd: P.dead > 0 ? 1 : 0, iv: (K.on || G.on) ? 1 : 0, fl: P.flash > 0 ? 1 : 0, po: packPose(P.pose)});
+  }
+  function sendSnap() {
+    send({t: 's', x: r1(E.x), dr: E.dir, hp: E.hp, mx: E.max, al: E.alive ? 1 : 0,
+          dn: r2(E.down), dd: r2(E.dn), fd: E.fdir, ti: r2(E.tilt || 0), at: r2(E.atkT), ad: E.atkDur,
+          ls: E.laserState, ld: E.laserDir, ll: E.laserLen, gr: E.grab ? 1 : 0, gy: r1(E.gy), ga: r2(E.gang),
+          fl: r2(Math.max(0, E.flash)), ph: r2(E.phase)});
+  }
+
+  function onData(m) {
+    if (!m || !m.t) return;
+    switch (m.t) {
+      case 'p':
+        if (!RM.on) { RM.on = true; RM.x = m.x; RM.y = m.y; bar2.style.display = ''; }
+        RM.tx = m.x; RM.ty = m.y; RM.dir = m.d; RM.hp = m.hp; RM.max = m.mx;
+        RM.dead = m.dd; RM.inv = !!m.iv; RM.fl = !!m.fl; RM.po = unpackPose(m.po);
+        break;
+      case 's': if (net.mode === 'guest') applySnap(m); break;
+      case 'hit': if (net.mode !== 'guest') netHit(m); break;
+      case 'gE':
+        if (net.mode !== 'guest' && E.alive) {
+          E.grab = true; E.rg = true; E.grabT = .5; E.down = 0;
+          E.x = m.x; E.gy = m.gy; E.gang = m.ga; E.dir = m.d;
+          E.atkT = 0; E.laserState = 'idle';
+        }
+        break;
+      case 'rel':
+        if (net.mode !== 'guest' && E.rg) { E.grab = false; E.rg = false; E.gy = 60; E.gang = 0; }
+        break;
+      case 'hurt': damagePlayer(m.dmg, m.dir, m.kb, m.label); break;
+      case 'fx': if (m.k === 'slam') slamFx(m.x, m.d); break;
+    }
+  }
+
+  // хост применяет удар второго игрока по роботу
+  function netHit(m) {
+    if (!E.alive) return;
+    const d = m.d;
+    if (m.k === 'slam') { E.grab = false; E.rg = false; E.gy = 60; E.gang = 0; E.x = m.x; }
+    E.hp -= m.dmg; E.flash = .2; E.kv = d * m.kv;
+    texts.push({x: E.x, yOff: -130, t: 0, txt: '-' + m.dmg, col: '#ffe15a'});
+    sparks.push({x: E.x, y: -70, t: 0, r: Math.random()});
+    shake = Math.max(shake, m.k === 'slam' ? 20 : 8);
+    if (m.k === 'slam') slamFx(m.x, d);
+    if (E.hp <= 0) { E.alive = false; E.down = 0; E.deadT = 2.2; E.laserState = 'idle'; return; }
+    if (m.k === 'fin' || m.k === 'kick') {
+      E.down = m.k === 'kick' ? 1.85 : 1.5; E.dn = 0; E.fdir = d; E.landed = false; E.tilt = 0; E.laserState = 'idle';
+    } else if (m.k === 'slam') {
+      E.down = 1.7; E.dn = 1; E.fdir = d; E.landed = true; E.tilt = 0; E.laserState = 'idle'; E.atkT = 0;
+    } else if (m.k === 'atk') { E.dir = -d; E.tilt = d * .25; }
+  }
+
+  // гость принимает снимок робота от хоста
+  function applySnap(m) {
+    const gb = G.on && G.grabbed;
+    if (m.al && net.lastSnapHp !== null && m.hp < net.lastSnapHp - .5 && performance.now() - net.ownHitT > 700) {
+      texts.push({x: m.x, yOff: -130, t: 0, txt: '-' + Math.round(net.lastSnapHp - m.hp), col: '#ffe15a'});
+      shake = Math.max(shake, 10);
+    }
+    net.lastSnapHp = m.hp;
+    if (!E.alive && m.al) E.x = m.x;
+    E.hp = m.hp; E.max = m.mx; E.alive = !!m.al;
+    E.down = m.dn; E.dn = m.dd; E.fdir = m.fd; E.tilt = m.ti;
+    E.atkT = m.at; E.atkDur = m.ad; E.laserState = m.ls; E.laserDir = m.ld; E.laserLen = m.ll;
+    E.flash = m.fl; E.phase = m.ph; E.dir = m.dr;
+    if (!gb) { E.grab = !!m.gr; E.gy = m.gy; E.gang = m.ga; E.tx = m.x; }
+  }
+
+  // ======================= УРОН =======================
+  function damagePlayer(dmg, kbDir, kbForce, label) {
+    if (P.dead > 0 || K.on || G.on) return;
+    P.hp = Math.max(0, P.hp - dmg);
+    P.flash = .22;
+    P.kv = kbDir * kbForce;
+    P.stun = STUN; wind = 0; AT.on = false; AT.n = 0;
+    texts.push({x: P.x, yOff: -125, t: 0, txt: label || ('-' + dmg), col: '#ff5c5c'});
+    shake = Math.max(shake, 14);
+    syncHud();
+    if (P.hp <= 0) {
+      P.dead = 1.6; P.stun = 0;
+      AT.on = false; A.on = false; K.on = false; G.on = false; wind = 0;
+    }
+  }
+
+  // цели робота: герой хоста и второй игрок
+  function targets() {
+    const a = [];
+    if (P.dead <= 0) a.push({o: P, r: false});
+    if (RM.on && !RM.dead) a.push({o: RM, r: true});
+    return a;
+  }
+  function hurt(t, dmg, dir, kb, label) {
+    if (!t.r) { damagePlayer(dmg, dir, kb, label); return; }
+    if (RM.inv) return;
+    send({t: 'hurt', dmg, dir, kb, label});
+    texts.push({x: RM.x, yOff: -125, t: 0, txt: label || ('-' + dmg), col: '#ff5c5c'});
+  }
+
+  // ---------- способности героя ----------
+  function cast() {
+    if (lobbyOpen || P.dead > 0 || P.stun > 0 || A.on || K.on || G.on || A.cd > 0 || P.y < 0 || wind > 0) return;
+    AT.on = false; AT.n = 0;
+    wind = WIND_T; P.vx = 0;
+  }
+
+  function castDropkick() {
+    if (lobbyOpen || P.dead > 0 || P.stun > 0 || K.on || A.on || G.on || K.cd > 0 || wind > 0) return;
+    AT.on = false; AT.n = 0;
+    K.on = true; K.t = 0; K.hit = false; K.cd = K.CD;
+    if (E.alive && Math.abs(E.x - P.x) < 260) K.dir = E.x >= P.x ? 1 : -1;
+    else K.dir = P.dir;
+    P.dir = K.dir;
+    P.vy = -260;
+    P.vx = K.dir * 540;
+    shake = 8;
+  }
+
+  function castGrab() {
+    if (lobbyOpen || P.dead > 0 || P.stun > 0 || G.on || K.on || A.on || G.cd > 0 || wind > 0 || P.y < 0) return;
+    if (!E.alive || E.grab || Math.abs(E.x - P.x) > 320) return;
+    AT.on = false; AT.n = 0;
+    G.on = true; G.t = 0; G.hit = false; G.grabbed = false;
+    G.dir = E.x >= P.x ? 1 : -1;
+    P.dir = G.dir; P.vx = 0;
+  }
+
+  function launch() {
+    A.on = true; A.t = 0;
+    A.homing = E.alive && Math.abs(E.x - P.x) < RANGE;
+    if (A.homing) P.dir = E.x >= P.x ? 1 : -1;
+    A.tx = P.x + P.dir * 320;
+    P.vx = 0;
+    for (let i = 0; i < 10; i++) {
+      const sg = Math.random() < .5 ? -1 : 1;
+      parts.push({x: P.x, y: -2, vx: sg * (40 + Math.random() * 160), vy: -(10 + Math.random() * 50), l: 1});
+    }
+    shake = 6;
+  }
+
+  function land() {
+    A.on = false; A.cd = A.CD; P.stun = STUN;
+    P.y = 0; P.vy = 0;
+    shake = 30; sqz = 1; flashA = .45; zoomK = .05;
+
+    const cr = [];
+    for (let i = 0; i < 9; i++) cr.push([Math.random() * 6.283, 22 + Math.random() * 36]);
+    for (let i = 0; i < 8; i++) cr.push([Math.random() * 6.283, 60 + Math.random() * 70]);
+    decals.push({x: P.x, age: 0, cr});
+    if (decals.length > 40) decals.shift();
+
+    for (let i = 0; i < 24; i++) {
+      const s = Math.random() < .5 ? -1 : 1;
+      parts.push({x: P.x, y: -2, vx: s * (40 + Math.random() * 180), vy: -(20 + Math.random() * 100), l: 1});
+    }
+    for (let i = 0; i < 18; i++) {
+      const sg = Math.random() < .5 ? -1 : 1;
+      parts.push({x: P.x, y: -2, vx: sg * (120 + Math.random() * 320), vy: -(10 + Math.random() * 60), l: 1});
+    }
+    for (let i = 0; i < 20; i++) debris.push({
+      x: P.x + (Math.random() - .5) * 50, y: -2,
+      vx: (Math.random() - .5) * 480, vy: -(180 + Math.random() * 420),
+      a: Math.random() * 6, va: (Math.random() - .5) * 18,
+      s: 2 + Math.random() * 5, l: 1.4 + Math.random() * .8
+    });
+    rings.push({x: P.x, t: 0});
+
+    if (E.alive && Math.abs(E.x - P.x) < HIT_R) {
+      gHit({k: 'jump', dmg: DMG, kv: 320, d: P.dir});
+      E.hp -= DMG; E.flash = .18;
+      E.kv = P.dir * 320;
+      texts.push({x: E.x, yOff: -130, t: 0, txt: '-' + DMG, col: '#ffe15a'});
+      if (E.hp <= 0) { E.alive = false; E.down = 0; E.deadT = 2.2; E.laserState = 'idle'; }
+    }
+  }
+
+  // ---------- захват и бросок ----------
+  function releaseEnemy() { E.grab = false; E.gy = 60; E.gang = 0; }
+
+  function endGrab(cd) { G.on = false; G.cd = cd; P.stun = STUN; P.vx = 0; }
+
+  // эффекты удара об землю (общие для обоих игроков)
+  function slamFx(ix, dir) {
+    shake = 62; zoomK = .07; flashA = .55; sqz = .6;
+    for (let n = 0; n < 2; n++) {
+      const cr = [];
+      for (let i = 0; i < 12; i++) cr.push([Math.random() * 6.283, 30 + Math.random() * 50]);
+      for (let i = 0; i < 12; i++) cr.push([Math.random() * 6.283, 70 + Math.random() * 110]);
+      decals.push({x: ix + (n ? dir * 30 : 0), age: n ? .3 : 0, cr});
+    }
+    while (decals.length > 40) decals.shift();
+    rings.push({x: ix, t: 0});
+    rings.push({x: ix, t: .15});
+    sparks.push({x: ix, y: -40, t: 0, r: Math.random()});
+    sparks.push({x: ix, y: -20, t: 0, r: Math.random()});
+    for (let i = 0; i < 46; i++) {
+      const s = Math.random() < .5 ? -1 : 1;
+      parts.push({x: ix, y: -2, vx: s * (60 + Math.random() * 420), vy: -(20 + Math.random() * 140), l: 1.1});
+    }
+    for (let i = 0; i < 55; i++) debris.push({
+      x: ix + (Math.random() - .5) * 90, y: -2,
+      vx: (Math.random() - .5) * 760, vy: -(260 + Math.random() * 620),
+      a: Math.random() * 6, va: (Math.random() - .5) * 22,
+      s: 3 + Math.random() * 10, l: 1.6 + Math.random() * 1.1,
+      c: i % 3 ? '#5b4636' : '#4a4d58', c2: i % 3 ? '#7d6249' : '#6b6e7a'
+    });
+  }
+
+  function grabSlamImpact() {
+    G.hit = true;
+    const ix = P.x + G.dir * 70;
+    E.x = ix;
+    releaseEnemy();
+    gHit({k: 'slam', dmg: G_DMG, kv: 90, d: G.dir, x: ix});
+    if (net.mode !== 'guest') send({t: 'fx', k: 'slam', x: ix, d: G.dir});
+    E.hp -= G_DMG; E.flash = .3; E.kv = G.dir * 90;
+    texts.push({x: ix, yOff: -135, t: 0, txt: '-' + G_DMG + '!!', col: '#ffb347'});
+    slamFx(ix, G.dir);
+
+    if (E.hp <= 0) { E.alive = false; E.down = 0; E.deadT = 2.4; E.laserState = 'idle'; }
+    else { E.down = 1.7; E.dn = 1; E.fdir = G.dir; E.landed = true; E.tilt = 0; E.laserState = 'idle'; E.atkT = 0; }
+  }
+
+  function updateGrab(dt) {
+    G.t += dt;
+    const t = G.t;
+    if (!G.grabbed) {
+      const d = (E.x - P.x) * G.dir;
+      if (d > 45) P.x += G.dir * Math.min(d - 40, 950 * dt);
+      if (t >= G_LIFT0) {
+        if (E.alive && !E.grab && Math.abs(E.x - P.x) < 100) {
+          G.grabbed = true;
+          E.grab = true; E.down = 0; E.laserState = 'idle'; E.atkT = 0; E.dir = -G.dir;
+          E.flash = .15; E.gy = 60; E.gang = 0;
+          shake = Math.max(shake, 12);
+          sparks.push({x: P.x + G.dir * 30, y: -70, t: 0, r: Math.random()});
+        } else { endGrab(1); return; }
+      }
+    }
+    if (G.grabbed && !G.hit) {
+      if (!E.alive) { releaseEnemy(); if (net.mode === 'guest') send({t: 'rel'}); endGrab(G.CD); return; }
+      if (t < G_LIFT1) {
+        const u = ease(clamp01((t - G_LIFT0) / (G_LIFT1 - G_LIFT0)));
+        E.gy = 60 + 92 * u; E.gang = G.dir * 1.4 * u;
+        E.x = P.x + G.dir * 28;
+        shake = Math.max(shake, 5);
+      } else if (t < G_SLAM0) {
+        E.gy = 152 + Math.sin(t * 50) * 2; E.gang = G.dir * 1.4;
+        E.x = P.x + G.dir * 20;
+        shake = Math.max(shake, 7);
+      } else {
+        const q = clamp01((t - G_SLAM0) / (G_SLAM1 - G_SLAM0)), q2 = q * q;
+        E.gy = 152 - 130 * q2; E.gang = G.dir * (1.4 + .15 * q);
+        E.x = P.x + G.dir * (20 + 50 * q);
+      }
+      // гость передаёт хосту, где сейчас робот в его руках
+      if (net.mode === 'guest' && t < G_SLAM1) send({t: 'gE', x: r1(E.x), gy: r1(E.gy), ga: r2(E.gang), d: E.dir});
+      if (t >= G_SLAM1) grabSlamImpact();
+    }
+    if (t >= G_END) endGrab(G.CD);
+  }
+
+  // ---------- обычный удар ----------
+  function atkPose() {
+    const p = Math.min(1, AT.t / AT.dur);
+    const e = p < .3 ? -.3 * p / .3 : p < .55 ? -.3 + 1.3 * (p - .3) / .25 : 1 - (p - .55) / .45;
+    const ang = .7 - 2.25 * e;
+    const ep = Math.max(e, 0);
+    const o = {a1: .9, a2: .9, l1: .3, l2: -.3, lean: .08 + .1 * ep, sy: 1};
+    if (AT.n === 0) o.a2 = ang;
+    else if (AT.n === 1) o.a1 = ang;
+    else { o.a1 = ang; o.a2 = ang - .1; o.lean = .12 + .3 * e; o.l1 = .6; o.l2 = -.45; o.sy = 1 - .06 * ep; }
+    return o;
+  }
+
+  function startAtk() {
+    AT.on = true; AT.t = 0; AT.hit = false; AT.dur = DUR[AT.n]; AT.reset = 0;
+    let dir = P.dir;
+    if (E.alive && Math.abs(E.x - P.x) < 160) dir = E.x >= P.x ? 1 : -1;
+    AT.dir = P.dir = dir;
+  }
+
+  function strike() {
+    AT.hit = true;
+    if (!E.alive || E.down > 0 || E.grab) return;
+    const d = (E.x - P.x) * AT.dir;
+    if (d < -20 || d > 90) return;
+    const fin = AT.n === 2, dmg = ATK_DMG[AT.n];
+    gHit({k: fin ? 'fin' : 'atk', dmg, kv: fin ? 520 : 120, d: AT.dir});
+    E.hp -= dmg; E.flash = fin ? .25 : .14;
+    E.kv = AT.dir * (fin ? 520 : 120);
+    E.dir = -AT.dir;
+    texts.push({x: E.x, yOff: -130, t: 0, txt: '-' + dmg, col: '#ffe15a'});
+    sparks.push({x: E.x - AT.dir * 18, y: -78, t: 0, r: Math.random()});
+    shake = Math.max(shake, fin ? 18 : 6);
+    if (E.hp <= 0) { E.alive = false; E.down = 0; E.deadT = 2.2; E.laserState = 'idle'; shake = 24; return; }
+    if (fin) { E.down = 1.5; E.dn = 0; E.fdir = AT.dir; E.landed = false; E.tilt = 0; E.laserState = 'idle'; }
+    else E.tilt = AT.dir * .25;
+  }
+
+  function updateCombat(dt) {
+    if (AT.cool > 0) AT.cool -= dt;
+    if (AT.reset > 0) { AT.reset -= dt; if (AT.reset <= 0) AT.n = 0; }
+    if (AT.on && (P.y < 0 || A.on || K.on || G.on || wind > 0 || P.dead > 0 || P.stun > 0)) { AT.on = false; AT.n = 0; }
+
+    if (AT.on) {
+      AT.t += dt; P.vx = 0; P.dir = AT.dir;
+      const p = AT.t / AT.dur;
+      if (p > .15 && p < .55) {
+        const d = (E.x - P.x) * AT.dir;
+        if (!(E.alive && d > -30 && d < 46)) P.x += AT.dir * (AT.n === 2 ? 200 : 90) * dt;
+      }
+      if (!AT.hit && p >= .5) strike();
+      if (p >= 1) {
+        AT.on = false; AT.n++;
+        if (AT.n >= 3) { AT.n = 0; AT.cool = .3; P.stun = STUN; } else AT.reset = .7;
+      }
+    }
+    if (!AT.on && keys.a && AT.cool <= 0 && P.stun <= 0 && !A.on && !K.on && !G.on && wind <= 0 && P.y === 0 && P.dead <= 0) startAtk();
+  }
+
+  // ---------- персонаж ----------
+  const PAL_P = {armA: '#16161b', armB: '#1b1b21', legA: '#101014', legB: '#17171c',
+                 jacket: '#1b1b21', jacket2: '#121216', tie: '#7a1522', hair: '#1a1411'};
+  const PAL_R = {armA: '#1b2d55', armB: '#24396b', legA: '#14213f', legB: '#1a2a50',
+                 jacket: '#27437a', jacket2: '#1a2f5c', tie: '#e0a81c', hair: '#6b3b1a'};
+
+  function computePose(t) {
+    const air = P.y < 0;
+    const k = Math.min(1, Math.abs(P.vx) / MAX);
+    const s = A.on ? A.t / A.T : 0;
+    const rise = A.on && s < .58, fall = A.on && s >= .58;
+    const cq = air ? 0 : Math.max(wind > 0 ? 1 - wind / WIND_T : 0, sqz);
+    let sw = air ? (P.vy < 0 ? .7 : .45) : Math.sin(P.phase) * .8 * k;
+    let a1 = -sw * 1.1, a2 = sw * 1.1, l1 = sw, l2 = -sw, lean = .06 * k;
+    let bob = air ? 0 : -Math.abs(Math.sin(P.phase)) * 3.5 * k + Math.sin(t * 2.2) * (1 - k);
+    let sy = 1, sxk = 1, rot = 0;
+
+    if (P.dead > 0) {
+      rot = -Math.PI / 2 * Math.min(1, (1.6 - P.dead) * 4);
+      bob = 28;
+    } else if (G.on) {
+      const gt = G.t;
+      l1 = .5; l2 = -.45; bob = 0;
+      if (gt < G_LIFT0) { a1 = a2 = -1.5; lean = .32; }
+      else if (gt < G_LIFT1) {
+        const u = ease(clamp01((gt - G_LIFT0) / (G_LIFT1 - G_LIFT0)));
+        a1 = -1.5 - 1.4 * u; a2 = -1.6 - 1.3 * u; lean = .3 - .42 * u; sy = 1 + .04 * u;
+      } else if (gt < G_SLAM0) { a1 = -2.9; a2 = -2.9; lean = -.14 - Math.sin(gt * 50) * .02; sy = 1.04; }
+      else {
+        const q = clamp01((gt - G_SLAM0) / (G_SLAM1 - G_SLAM0));
+        a1 = -2.9 + 2.15 * q; a2 = -2.9 + 2.2 * q; lean = -.14 + .6 * q; sy = 1.04 - .1 * q;
+      }
+    } else if (K.on) {
+      const kp = Math.min(1, K.t / K.dur);
+      const inn = ease(clamp01(kp / .3));
+      const out = 1 - ease(clamp01((kp - .78) / .22));
+      const f = inn * out;
+      rot = (kp < .2 ? -.35 * ease(kp / .2) : -.35 + 1.23 * ease(clamp01((kp - .2) / .3))) * out;
+      lean = 0;
+      bob = -18 * f;
+      a1 = -1.6 * f; a2 = -1.25 * f;
+      l1 = -1.48 * f; l2 = -1.34 * f;
+    } else if (AT.on) {
+      const o = atkPose();
+      a1 = o.a1; a2 = o.a2; l1 = o.l1; l2 = o.l2; lean = o.lean; sy = o.sy; bob = 0;
+    } else if (rise) { a1 = -2.5; a2 = -2.9; l1 = -.45; l2 = -1; lean = -.08; sy = 1.06; sxk = .96; }
+    else if (fall) { a1 = .1; a2 = -.25; l1 = .55; l2 = -.7; lean = .3; sy = 1.12; sxk = .92; }
+    else if (cq > 0) { a1 = 1.2 * cq; a2 = .9 * cq; l1 = .35 * cq; l2 = -.35 * cq; lean = .25 * cq; bob = 0; sy = 1 - .24 * cq; sxk = 1 + .16 * cq; }
+
+    return {a1, a2, l1, l2, lean, bob, sy, sxk, rot, fall};
+  }
+
+  function drawFigure(X, y, dir, po, fl, pal) {
+    ctx.save();
+    ctx.translate(X, GROUND);
+
+    const h = Math.max(0, Math.min(1, -y / 180));
+    ctx.fillStyle = `rgba(0,0,0,${.4 - h * .22})`;
+    ctx.beginPath(); ctx.ellipse(0, 2, 30 * (1 - h * .4), 6.5 * (1 - h * .4), 0, 0, 7); ctx.fill();
+
+    ctx.translate(0, y);
+
+    if (po.fall) {
+      ctx.strokeStyle = 'rgba(255,200,120,.5)';
+      ctx.lineWidth = 2;
+      [-20, -7, 7, 20].forEach((x, i) => {
+        ctx.beginPath(); ctx.moveTo(x, -130 - i * 6); ctx.lineTo(x, -215 - (i % 2) * 30); ctx.stroke();
+      });
+    }
+
+    ctx.scale(dir * po.sxk * BODY_W, po.sy);
+    ctx.translate(0, po.bob);
+    ctx.rotate(po.lean + po.rot);
+
+    const arm = (a, col) => {
+      ctx.save(); ctx.translate(0, -76); ctx.rotate(a);
+      ctx.fillStyle = fl ? '#fff' : col; rr(-5.5, -2, 11, 28, 5);
+      ctx.fillStyle = fl ? '#fff' : '#f5f5f5'; ctx.fillRect(-4.5, 22, 9, 3);
+      ctx.fillStyle = fl ? '#fff' : '#e8b896'; ctx.beginPath(); ctx.arc(0, 29, 5, 0, 7); ctx.fill();
+      ctx.restore();
+    };
+    const leg = (a, pants) => {
+      ctx.save(); ctx.translate(0, -38); ctx.rotate(a);
+      ctx.fillStyle = fl ? '#fff' : pants; rr(-8, 0, 16, 31, 5);
+      ctx.fillStyle = fl ? '#fff' : '#0b0b0e'; rr(-8, 29, 24, 10, 5);
+      ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(-4, 31, 14, 1.5);
+      ctx.restore();
+    };
+
+    arm(po.a1, pal.armA);
+    leg(po.l1, pal.legA);
+
+    ctx.fillStyle = fl ? '#fff' : pal.jacket; rr(-18, -84, 36, 52, 10);
+    ctx.fillStyle = fl ? '#fff' : pal.jacket2; rr(-18, -44, 36, 12, 6);
+    ctx.fillStyle = fl ? '#fff' : '#f2f2f2';
+    ctx.beginPath(); ctx.moveTo(4, -84); ctx.lineTo(13, -84); ctx.lineTo(12, -50); ctx.lineTo(8, -46); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = fl ? '#fff' : pal.tie;
+    ctx.beginPath(); ctx.moveTo(7, -82); ctx.lineTo(11, -82); ctx.lineTo(12, -56); ctx.lineTo(9, -52); ctx.lineTo(6, -56); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#2c2c35'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(4, -84); ctx.lineTo(2, -52); ctx.stroke();
+    ctx.fillStyle = '#34343e'; ctx.beginPath(); ctx.arc(1, -46, 1.6, 0, 7); ctx.fill();
+    ctx.fillStyle = fl ? '#fff' : '#f2f2f2'; rr(2, -88, 13, 6, 2);
+
+    leg(po.l2, pal.legB);
+
+    ctx.fillStyle = fl ? '#fff' : '#e8b896'; ctx.fillRect(0, -90, 9, 8);
+    ctx.beginPath(); ctx.arc(2, -98, 13, 0, 7); ctx.fill();
+    ctx.fillStyle = fl ? '#fff' : '#d9a583'; ctx.beginPath(); ctx.ellipse(-6, -96, 2.6, 3.6, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = fl ? '#fff' : pal.hair;
+    ctx.beginPath();
+    ctx.moveTo(-12, -94); ctx.quadraticCurveTo(-15, -112, 0, -113);
+    ctx.quadraticCurveTo(14, -114, 15, -101); ctx.lineTo(11, -102);
+    ctx.quadraticCurveTo(4, -106, -4, -101); ctx.lineTo(-7, -94); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(9, -97, 3, 3.4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1b1b22'; ctx.beginPath(); ctx.arc(10, -97, 1.8, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#1a1411'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(5.5, -102); ctx.lineTo(12, -101.5); ctx.stroke();
+    ctx.strokeStyle = '#c28f6e'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(14, -96); ctx.lineTo(15.5, -93); ctx.lineTo(13.5, -92.5); ctx.stroke();
+    ctx.strokeStyle = '#8a4a3a'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(8, -88.5); ctx.lineTo(12.5, -88.5); ctx.stroke();
+
+    arm(po.a2, pal.armB);
+    ctx.restore();
+  }
+
+  function drawPlayer(t) {
+    const po = computePose(t);
+    P.pose = po;
+    drawFigure(VW / 2, P.y, P.dir, po, P.flash > 0, PAL_P);
+  }
+
+  function drawRemote() {
+    if (!RM.on || !RM.po) return;
+    const X = sx(RM.x);
+    if (X < -120 || X > VW + 120) {
+      // стрелка-указатель, где напарник
+      ctx.fillStyle = 'rgba(90,168,255,.9)'; ctx.font = '800 22px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(X < 0 ? '◀ P2' : 'P2 ▶', X < 0 ? 40 : VW - 40, GROUND - 60);
+      return;
+    }
+    drawFigure(X, RM.y, RM.dir, RM.po, RM.fl, PAL_R);
+    ctx.fillStyle = 'rgba(90,168,255,.95)'; ctx.font = '800 12px system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('P2', X, GROUND + RM.y - 128);
+  }
+
+  // ---------- робот ----------
+  function drawEnemy() {
+    if (!E.alive) return;
+    const x = sx(E.x);
+    if (x < -360 || x > VW + 360) return;
+
+    const seeing = Math.abs(P.x - E.x) <= VISION_R && E.down <= 0 && !E.grab;
+    ctx.save();
+    ctx.strokeStyle = seeing ? 'rgba(255,65,65,.35)' : 'rgba(255,255,255,.11)';
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, GROUND + 4);
+    ctx.lineTo(x + E.dir * VISION_R, GROUND + 4);
+    ctx.stroke();
+    ctx.restore();
+
+    const dn = E.down > 0;
+    let ang = E.tilt || 0, fa = 0, hop = 0;
+    if (dn) {
+      fa = E.dn < .3 ? Math.pow(E.dn / .3, 2) : (E.down < .4 ? E.down / .4 : 1);
+      ang = 1.5 * fa * E.fdir;
+      if (E.dn < .3) hop = -40 * Math.sin(Math.PI * E.dn / .3);
+    }
+    if (E.grab) ang = E.gang;
+    const sw = dn ? .35 : (E.grab ? .5 : Math.sin(E.phase) * .6);
+    const fl = E.flash > 0;
+    const atkP = E.atkT > 0 ? 1 - E.atkT / E.atkDur : 0;
+    const punchReach = atkP > .35 && atkP < .75 ? 18 : 0;
+
+    ctx.fillStyle = 'rgba(0,0,0,.4)';
+    const sh = E.grab ? Math.max(.4, 1 - (E.gy - 60) / 150) : 1;
+    ctx.beginPath(); ctx.ellipse(x + (dn ? E.fdir * 55 * fa : 0), GROUND + 2, (26 + 40 * fa) * sh, 6 * sh, 0, 0, 7); ctx.fill();
+
+    ctx.save();
+    if (E.grab) {
+      ctx.translate(x, GROUND - E.gy);
+      ctx.rotate(ang);
+      ctx.translate(0, 60);
+    } else {
+      ctx.translate(x, GROUND + hop - 14 * fa);
+      ctx.rotate(ang);
+    }
+    ctx.scale(E.dir, 1);
+    ctx.translate(0, (dn || E.grab) ? 0 : -Math.abs(Math.sin(E.phase)) * 2);
+
+    const leg = a => {
+      ctx.save(); ctx.translate(0, -32); ctx.rotate(a);
+      ctx.fillStyle = fl ? '#fff' : '#3b3f4f'; rr(-6, 0, 12, 30, 4);
+      ctx.fillStyle = fl ? '#fff' : '#22242e'; rr(-7, 27, 20, 8, 4);
+      ctx.restore();
+    };
+    leg(sw); leg(-sw);
+    ctx.fillStyle = fl ? '#fff' : '#6a7186'; rr(-21, -80, 42, 50, 8);
+    ctx.fillStyle = fl ? '#fff' : '#555c70'; rr(-21, -48, 42, 8, 3);
+    ctx.fillStyle = fl ? '#fff' : '#d8483f'; ctx.fillRect(-8, -70, 16, 10);
+    ctx.fillStyle = fl ? '#fff' : '#3b3f4f';
+    rr(-29, -76, 9, 32, 4);
+    rr(20 + punchReach, -76, 9 + punchReach * .4, 32, 4);
+    ctx.fillStyle = fl ? '#fff' : '#7d859c'; rr(-16, -106, 32, 26, 7);
+
+    const eyeCol = E.laserState === 'charge' ? '#ff9b3d' : (E.laserState === 'fire' ? '#fff' : '#ff2f2f');
+    ctx.fillStyle = eyeCol; ctx.fillRect(2, -98, 11, 6);
+    ctx.fillStyle = E.laserState === 'fire' ? 'rgba(255,90,90,.75)' : 'rgba(255,60,60,.35)';
+    ctx.fillRect(0, -100, 15, 10);
+    if (E.laserState === 'charge') {
+      ctx.strokeStyle = 'rgba(255,120,60,.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(14, -95, 5 + Math.sin(performance.now() * .04) * 3, 0, 7); ctx.stroke();
+    }
+
+    ctx.strokeStyle = fl ? '#fff' : '#3b3f4f'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -106); ctx.lineTo(0, -118); ctx.stroke();
+    ctx.fillStyle = '#ff2f2f'; ctx.beginPath(); ctx.arc(0, -120, 3, 0, 7); ctx.fill();
+    ctx.restore();
+
+    if (E.laserState === 'fire') {
+      const eyeX = x + E.laserDir * 16;
+      const eyeY = GROUND - 95;
+      const endX = eyeX + E.laserDir * E.laserLen;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,45,55,.45)';
+      ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.moveTo(eyeX, eyeY); ctx.lineTo(endX, eyeY); ctx.stroke();
+      ctx.strokeStyle = '#ff6b6b';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(eyeX, eyeY); ctx.lineTo(endX, eyeY); ctx.stroke();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(eyeX, eyeY); ctx.lineTo(endX, eyeY); ctx.stroke();
+      ctx.restore();
+    }
+
+    const bx = x + (dn ? E.fdir * 60 * fa : 0), by = GROUND - 138 + 88 * fa - (E.grab ? E.gy - 60 : 0);
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx - 24, by, 48, 6);
+    ctx.fillStyle = '#ff4d4d'; ctx.fillRect(bx - 23, by + 1, 46 * Math.max(0, E.hp) / E.max, 4);
+  }
+
+  // ---------- сцена ----------
+  function drawScene(t) {
+    const cam = P.x;
+    const ox = shake ? (Math.random() - .5) * 2 * shake * .5 : 0;
+    const oy = shake ? (Math.random() - .5) * 2 * shake * .5 : 0;
+    ctx.setTransform(dpr * S, 0, 0, dpr * S, ox * dpr * S, oy * dpr * S);
+
+    ctx.drawImage(sky, -20, -20, VW + 40, 282);
+    const co = -((cam * .25) % CITY_W + CITY_W) % CITY_W;
+    for (let x = co - CITY_W; x < VW + 20; x += CITY_W) ctx.drawImage(city, Math.floor(x), 0, CITY_W + 1, 262);
+
+    ctx.fillStyle = '#5b5e69'; ctx.fillRect(-20, 262, VW + 40, 14);
+    ctx.fillStyle = '#80838f'; ctx.fillRect(-20, 262, VW + 40, 2);
+    ctx.fillStyle = '#34363c'; ctx.fillRect(-20, 274, VW + 40, 3);
+
+    ctx.fillStyle = '#2a2c31'; ctx.fillRect(-20, 277, VW + 40, 110);
+    const ao = -((cam % ASPH_W) + ASPH_W) % ASPH_W;
+    for (let x = ao - ASPH_W; x < VW + 20; x += ASPH_W) ctx.drawImage(asphalt, Math.floor(x), 277, ASPH_W + 1, 83);
+
+    ctx.fillStyle = 'rgba(240,220,140,.85)';
+    const off = -((cam % 80) + 80) % 80;
+    for (let x = off - 80; x < VW + 20; x += 80) ctx.fillRect(Math.floor(x), 336, 44, 4);
+
+    for (const d of decals) {
+      const x = sx(d.x);
+      if (x < -200 || x > VW + 200) continue;
+      ctx.fillStyle = 'rgba(8,8,10,.7)';
+      ctx.beginPath(); ctx.ellipse(x, 304, 48, 11, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.45)';
+      ctx.beginPath(); ctx.ellipse(x, 304, 28, 6, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 1.3;
+      for (const [a, l] of d.cr) {
+        ctx.beginPath(); ctx.moveTo(x, 304);
+        ctx.lineTo(x + Math.cos(a) * l * 1.2, 304 + Math.sin(a) * l * .28);
+        ctx.stroke();
+      }
+      if (d.age >= 0 && d.age < .6) {
+        const q = d.age / .6;
+        ctx.strokeStyle = `rgba(255,170,90,${.8 * (1 - q)})`; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(x, 304, 20 + q * 180, 4 + q * 40, 0, 0, 7); ctx.stroke();
+      }
+    }
+
+    for (const r of rings) {
+      if (r.t < 0) continue;
+      const q = r.t / .55, x = sx(r.x);
+      ctx.strokeStyle = `rgba(255,210,150,${.7 * (1 - q)})`;
+      ctx.lineWidth = 4 * (1 - q) + 1;
+      ctx.beginPath(); ctx.ellipse(x, 304, 30 + q * 280, 6 + q * 40, 0, 0, 7); ctx.stroke();
+    }
+
+    drawEnemy();
+    drawRemote();
+    drawPlayer(t);
+
+    for (const p of parts) {
+      ctx.fillStyle = `rgba(150,152,162,${Math.max(0, p.l) * .5})`;
+      ctx.beginPath(); ctx.arc(sx(p.x), GROUND + p.y, Math.max(0, 3 + (1 - p.l) * 6), 0, 7); ctx.fill();
+    }
+
+    for (const d of debris) {
+      ctx.save();
+      ctx.translate(sx(d.x), GROUND + d.y); ctx.rotate(d.a);
+      ctx.globalAlpha = Math.max(0, Math.min(1, d.l * 2));
+      ctx.fillStyle = d.c || '#4a4d58'; ctx.fillRect(-d.s / 2, -d.s / 2, d.s, d.s * .7);
+      ctx.fillStyle = d.c2 || '#6b6e7a'; ctx.fillRect(-d.s / 2, -d.s / 2, d.s, d.s * .25);
+      ctx.restore();
+    }
+
+    ctx.font = '700 20px system-ui,sans-serif'; ctx.textAlign = 'center';
+    for (const d of texts) {
+      ctx.globalAlpha = Math.max(0, 1 - d.t / .9);
+      ctx.fillStyle = d.col || '#ffe15a';
+      ctx.fillText(d.txt, sx(d.x), GROUND + (d.yOff || -130) - d.t * 50);
+    }
+    ctx.globalAlpha = 1;
+
+    for (const s of sparks) {
+      const q = s.t / .25, X = sx(s.x), Y = GROUND + s.y;
+      ctx.strokeStyle = `rgba(255,235,160,${Math.max(0, 1 - q)})`; ctx.lineWidth = 3 * (1 - q) + 1;
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4 + s.r, r1_ = 6 + q * 12, r2_ = 16 + q * 26;
+        ctx.beginPath();
+        ctx.moveTo(X + Math.cos(a) * r1_, Y + Math.sin(a) * r1_);
+        ctx.lineTo(X + Math.cos(a) * r2_, Y + Math.sin(a) * r2_);
+        ctx.stroke();
+      }
+    }
+
+    if (AT.on) {
+      const p = AT.t / AT.dur;
+      if (p > .3 && p < .7) {
+        const q = (p - .3) / .4, a0 = AT.dir > 0 ? -1.2 : Math.PI - 1.2;
+        ctx.strokeStyle = `rgba(255,255,255,${.55 * (1 - q)})`; ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(VW / 2 + AT.dir * (38 + q * 14), GROUND - 74 + P.y, 14 + q * 6, 22, 0, a0, a0 + 2.4);
+        ctx.stroke();
+      }
+    }
+
+    if (G.on && G.t >= G_SLAM0 && G.t < G_SLAM1 + .05) {
+      ctx.strokeStyle = 'rgba(255,190,110,.7)'; ctx.lineWidth = 3;
+      for (let i = 0; i < 5; i++) {
+        const X = VW / 2 + G.dir * (30 + i * 12);
+        ctx.beginPath(); ctx.moveTo(X, GROUND - 230 - i * 6); ctx.lineTo(X, GROUND - 120 - i * 4); ctx.stroke();
+      }
+    }
+
+    const v = ctx.createLinearGradient(0, 0, 0, 360);
+    v.addColorStop(0, 'rgba(0,0,0,.25)'); v.addColorStop(.3, 'rgba(0,0,0,0)');
+    v.addColorStop(.8, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.35)');
+    ctx.fillStyle = v; ctx.fillRect(-20, -20, VW + 40, 400);
+
+    if (flashA > 0) {
+      ctx.fillStyle = `rgba(255,240,210,${flashA})`;
+      ctx.fillRect(-30, -30, VW + 60, 420);
+    }
+  }
+
+  // ---------- робот: логика хоста (и одиночной игры) ----------
+  let prevEhp = E.hp;
+
+  function updateEnemyHost(dt) {
+    if (E.alive && E.hp < prevEhp - .01) E.stun = STUN;
+    prevEhp = E.hp;
+    if (!E.alive) E.stun = 0;
+
+    if (E.alive && E.grab) {
+      E.kv = 0; E.atkT = 0; E.laserState = 'idle';
+      if (E.rg) {                       // робота держит второй игрок: ждём его данных
+        E.grabT -= dt;
+        if (E.grabT <= 0) { E.grab = false; E.rg = false; E.gy = 60; E.gang = 0; }
+      }
+      if (E.flash > 0) E.flash -= dt;
+    } else if (E.alive) {
+      if (E.atkCool > 0) E.atkCool -= dt;
+      if (E.laserCd > 0) E.laserCd -= dt;
+
+      if (E.down > 0) {
+        E.stun = STUN;
+        E.dn += dt; E.down -= dt;
+        if (!E.landed && E.dn >= .3) {
+          E.landed = true; shake = Math.max(shake, 12);
+          for (let i = 0; i < 10; i++) {
+            const s = Math.random() < .5 ? -1 : 1;
+            parts.push({x: E.x + E.fdir * 60, y: -2, vx: s * (30 + Math.random() * 130), vy: -(10 + Math.random() * 60), l: 1});
+          }
+        }
+        if (E.down <= 0) { E.down = 0; E.timer = 1; }
+        E.x += E.kv * dt;
+      } else if (E.stun > 0) {
+        E.stun -= dt;
+        E.atkT = 0; E.laserState = 'idle';
+        E.x += E.kv * dt;
+      } else {
+        // выбираем ближайшего игрока
+        let tg = null, best = 1e9;
+        for (const t of targets()) {
+          const dd = Math.abs(t.o.x - E.x);
+          if (dd < best) { best = dd; tg = t; }
+        }
+        const ref = tg ? tg.o : P;
+        const dx = ref.x - E.x;
+        const dist = Math.abs(dx);
+        const seesPlayer = !!tg && dist <= VISION_R;
+
+        if (E.laserState === 'idle') {
+          if (seesPlayer && dist > 78 && E.laserCd <= 0 && E.atkT <= 0) {
+            E.laserState = 'charge';
+            E.laserT = .55;
+            E.laserDir = dx >= 0 ? 1 : -1;
+            E.dir = E.laserDir;
+            E.lh = [false, false];
+          }
+        } else if (E.laserState === 'charge') {
+          E.laserT -= dt;
+          if (E.laserT <= 0) {
+            E.laserState = 'fire';
+            E.laserT = .28;
+            E.laserLen = 340;
+          }
+        } else if (E.laserState === 'fire') {
+          E.laserT -= dt;
+          for (const t of targets()) {
+            const i = t.r ? 1 : 0;
+            if (E.lh[i] || t.o.y <= -78) continue;
+            const rel = (t.o.x - E.x) * E.laserDir;
+            if (rel > -10 && rel < E.laserLen) {
+              E.lh[i] = true;
+              hurt(t, 18, E.laserDir, 240, '-18 ⚡');
+              sparks.push({x: t.o.x, y: -74, t: 0, r: Math.random()});
+            }
+          }
+          if (E.laserT <= 0) {
+            E.laserState = 'idle';
+            E.laserCd = 3.2;
+          }
+        }
+
+        if (E.atkT > 0) {
+          E.atkT -= dt;
+          if (!E.atkHit && E.atkT <= E.atkDur * .55) {
+            E.atkHit = true;
+            for (const t of targets()) {
+              if (Math.abs(t.o.x - E.x) < 74 && t.o.y > -75) {
+                hurt(t, 12, E.dir, 190, '-12');
+                sparks.push({x: t.o.x, y: -68, t: 0, r: Math.random()});
+              }
+            }
+          }
+        } else if (E.laserState === 'idle') {
+          if (seesPlayer) {
+            E.dir = dx >= 0 ? 1 : -1;
+            if (dist <= 62 && E.atkCool <= 0) {
+              E.atkT = E.atkDur;
+              E.atkHit = false;
+              E.atkCool = 1.05;
+            } else if (dist > 54) {
+              E.x += (E.dir * 82 + E.kv) * dt;
+              E.phase += dt * 7;
+            }
+          } else {
+            E.timer -= dt;
+            if (E.timer <= 0) { E.dir = Math.random() < .5 ? -1 : 1; E.timer = 1.6 + Math.random() * 1.4; }
+            if (dist > 620) E.dir = dx >= 0 ? 1 : -1;
+            E.x += (E.dir * 32 + E.kv) * dt;
+            E.phase += dt * 4;
+          }
+        }
+        E.x += E.kv * dt;
+      }
+      E.kv -= E.kv * Math.min(1, 6 * dt);
+      if (E.tilt) E.tilt *= Math.max(0, 1 - 9 * dt);
+      if (E.flash > 0) E.flash -= dt;
+    } else {
+      E.deadT -= dt;
+      if (E.deadT <= 0) {
+        E.x = P.x + (Math.random() < .5 ? -1 : 1) * (240 + Math.random() * 160);
+        E.hp = E.max; E.alive = true; E.kv = 0; E.flash = 0;
+        E.down = 0; E.tilt = 0; E.laserState = 'idle'; E.laserCd = 2.0; E.atkT = 0;
+        E.grab = false; E.rg = false; E.gy = 60; E.gang = 0; E.stun = 0;
+        prevEhp = E.hp;
+      }
+    }
+  }
+
+  // робот у гостя: плавно двигаем к положению с хоста
+  function updateEnemyGuest(dt) {
+    const gb = G.on && G.grabbed;
+    if (!gb) {
+      const dd = E.tx - E.x;
+      if (Math.abs(dd) > 250) E.x = E.tx;
+      else E.x += dd * Math.min(1, dt * 15);
+    }
+  }
+
+  // ---------- цикл ----------
+  let last = performance.now();
+
+  function step(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+
+    if (lobbyOpen) { drawScene(now / 1000); return; }
+
+    if (A.cd > 0) A.cd = Math.max(0, A.cd - dt);
+    if (K.cd > 0) K.cd = Math.max(0, K.cd - dt);
+    if (G.cd > 0) G.cd = Math.max(0, G.cd - dt);
+    if (P.stun > 0) P.stun = Math.max(0, P.stun - dt);
+    cdEl.style.transform = `scaleY(${A.cd / A.CD})`;
+    cdkEl.style.transform = `scaleY(${K.cd / K.CD})`;
+    cdgEl.style.transform = `scaleY(${G.cd / G.CD})`;
+
+    if (P.dead > 0) {
+      P.dead -= dt;
+      P.vx = 0;
+      if (P.dead <= 0) { P.hp = P.max; P.kv = 0; P.stun = 0; syncHud(); }
+    }
+
+    if (wind > 0) {
+      if (P.y < 0 || A.on || K.on || G.on) wind = 0;
+      else {
+        wind -= dt; P.vx = 0;
+        if (E.alive && Math.abs(E.x - P.x) < RANGE) P.dir = E.x >= P.x ? 1 : -1;
+        if (wind <= 0) { wind = 0; launch(); }
+      }
+    }
+
+    if (A.on) {
+      const tx = A.homing && E.alive ? E.x : (A.homing ? P.x : A.tx);
+      const rem = A.T - A.t;
+      A.t += dt;
+      if (A.t >= A.T) {
+        P.x = tx;
+        land();
+      } else {
+        P.x += (tx - P.x) * Math.min(1, dt / rem);
+        const sN = A.t / A.T, kk = .58;
+        const hh = sN < kk ? 1 - Math.pow(1 - sN / kk, 2) : 1 - Math.pow((sN - kk) / (1 - kk), 2);
+        P.y = -A.H * Math.max(0, hh);
+        P.vy = sN < kk ? -1 : 1;
+        if (Math.abs(tx - P.x) > 2) P.dir = tx > P.x ? 1 : -1;
+      }
+    } else if (G.on) {
+      P.y = 0; P.vy = 0; P.vx = 0; P.kv = 0;
+      updateGrab(dt);
+    } else if (K.on) {
+      K.t += dt;
+      P.x += P.vx * dt;
+      P.vx *= Math.max(0, 1 - 1.6 * dt);
+      P.vy += GRAV * .52 * dt;
+      P.y += P.vy * dt;
+      if (P.y > 0) { P.y = 0; P.vy = 0; }
+      if (P.y > -30 && Math.random() < .5)
+        parts.push({x: P.x - K.dir * 18, y: -2, vx: -K.dir * 50, vy: -18, l: .6});
+      if (!K.hit && E.alive && !E.grab && Math.abs(E.x - P.x) < 105 && Math.abs(P.y) < 110) {
+        K.hit = true;
+        const dmg = 34;
+        gHit({k: 'kick', dmg, kv: 980, d: K.dir});
+        E.hp -= dmg;
+        E.flash = .28;
+        E.kv = K.dir * 980;
+        E.down = 1.85; E.dn = 0; E.fdir = K.dir; E.landed = false; E.tilt = 0; E.laserState = 'idle';
+        rings.push({x: E.x, t: 0});
+        texts.push({x: E.x, yOff: -135, t: 0, txt: '-' + dmg + '!', col: '#ffe15a'});
+        sparks.push({x: E.x, y: -56, t: 0, r: Math.random()});
+        shake = Math.max(shake, 24);
+        zoomK = .035;
+        if (E.hp <= 0) { E.alive = false; E.down = 0; E.deadT = 2.2; }
+      }
+      if (K.t >= K.dur) {
+        K.on = false; P.stun = STUN;
+        P.vx = 0; P.y = 0; P.vy = 0;
+      }
+    } else {
+      const stunned = P.stun > 0;
+      const busy = wind > 0 || AT.on || P.dead > 0 || stunned;
+      if (stunned) P.vx = 0;
+      if (!busy) {
+        let ax = (keys.r ? 1 : 0) - (keys.l ? 1 : 0) + joy.x;
+        ax = Math.max(-1, Math.min(1, ax));
+        if (Math.abs(ax) < .15) ax = 0;
+        if (ax) {
+          const target = ax * MAX;
+          if (P.vx < target) P.vx = Math.min(target, P.vx + ACC * dt);
+          else P.vx = Math.max(target, P.vx - ACC * dt);
+          P.dir = ax > 0 ? 1 : -1;
+        } else {
+          const f = FRIC * dt;
+          P.vx = Math.abs(P.vx) <= f ? 0 : P.vx - Math.sign(P.vx) * f;
+        }
+        P.x += P.vx * dt;
+      }
+      P.x += P.kv * dt;
+      P.kv -= P.kv * Math.min(1, 7 * dt);
+
+      const wantJump = !stunned && (keys.j || joy.y < -.6);
+      if (wantJump && P.y === 0 && wind <= 0 && P.dead <= 0) { P.vy = -JUMP_V; AT.on = false; AT.n = 0; }
+      if (P.y < 0 || P.vy < 0) {
+        P.vy += GRAV * dt;
+        P.y += P.vy * dt;
+        if (P.y >= 0) { P.y = 0; P.vy = 0; }
+      } else if (!busy) {
+        P.phase += Math.abs(P.vx) * dt * .075;
+      }
+    }
+
+    if (P.flash > 0) P.flash -= dt;
+
+    updateCombat(dt);
+
+    if (net.mode === 'guest') updateEnemyGuest(dt);
+    else updateEnemyHost(dt);
+
+    // второй игрок: сглаживание и полоска здоровья
+    if (RM.on) {
+      const k = Math.min(1, dt * 18);
+      RM.x += (RM.tx - RM.x) * k;
+      RM.y += (RM.ty - RM.y) * k;
+      hpBar2.style.width = Math.max(0, RM.hp / RM.max * 100) + '%';
+    }
+
+    // отправка данных по сети (20 раз в секунду)
+    net.acc += dt;
+    if (net.conn && net.conn.open && net.acc >= .05) {
+      net.acc = 0;
+      sendState();
+      if (net.mode !== 'guest') sendSnap();
+    }
+
+    if (shake > 0) shake = Math.max(0, shake - 45 * dt);
+    sqz = Math.max(0, sqz - dt * 3);
+    flashA = Math.max(0, flashA - dt * 3.5);
+    zoomK = Math.max(0, zoomK - dt * .3);
+    c.style.transform = zoomK > .002 ? `scale(${1 + zoomK})` : '';
+
+    for (const d of decals) d.age += dt;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; p.vx *= (1 - 2 * dt);
+      if (p.y > 0) { p.y = 0; p.vy = 0; }
+      p.l -= dt * 1.4;
+      if (p.l <= 0) parts.splice(i, 1);
+    }
+    for (let i = debris.length - 1; i >= 0; i--) {
+      const d = debris[i];
+      d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 1500 * dt; d.a += d.va * dt;
+      if (d.y > 0) {
+        d.y = 0;
+        if (Math.abs(d.vy) > 120) { d.vy *= -.32; d.vx *= .6; d.va *= .5; }
+        else { d.vy = 0; d.vx *= .85; d.va = 0; }
+      }
+      d.l -= dt; if (d.l <= 0) debris.splice(i, 1);
+    }
+    for (let i = rings.length - 1; i >= 0; i--) {
+      rings[i].t += dt; if (rings[i].t > .55) rings.splice(i, 1);
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      sparks[i].t += dt; if (sparks[i].t > .25) sparks.splice(i, 1);
+    }
+    for (let i = texts.length - 1; i >= 0; i--) {
+      texts[i].t += dt;
+      if (texts[i].t > .9) texts.splice(i, 1);
+    }
+
+    drawScene(now / 1000);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    try { step(now); }
+    catch (err) {
+      console.error(err);
+      G.on = false; K.on = false; A.on = false; wind = 0; AT.on = false;
+      E.grab = false; E.rg = false; E.gy = 60; E.gang = 0;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+  }
+  syncHud();
+  setMsg('Выбери режим');
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
